@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 
 const stations = [
   {
@@ -211,23 +211,43 @@ const stations = [
   },
 ];
 
-const DivisionBadge = ({ label, value, color }) => (
+/**
+ * 检测当前视口是否为移动端尺寸
+ * NOTE: 768px 作为断点，覆盖 iPhone / Android 主流机型竖屏
+ */
+function useIsMobile(breakpoint = 768) {
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== "undefined" ? window.innerWidth < breakpoint : false
+  );
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < breakpoint);
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [breakpoint]);
+
+  return isMobile;
+}
+
+const DivisionBadge = ({ label, value, color, isMobile }) => (
   <div style={{
     display: "flex", flexDirection: "column", gap: "2px",
-    padding: "8px 12px", borderRadius: "8px",
+    padding: isMobile ? "10px 14px" : "8px 12px", borderRadius: "8px",
     background: "rgba(255,255,255,0.04)",
     border: "1px solid rgba(255,255,255,0.08)",
-    minWidth: "100px",
+    minWidth: isMobile ? "calc(50% - 6px)" : "100px",
+    flex: isMobile ? "1 1 calc(50% - 6px)" : "0 0 auto",
+    boxSizing: "border-box",
   }}>
-    <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</span>
-    <span style={{ fontSize: "13px", color: color || "rgba(255,255,255,0.9)", fontWeight: 600 }}>{value}</span>
+    <span style={{ fontSize: isMobile ? "11px" : "10px", color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</span>
+    <span style={{ fontSize: isMobile ? "14px" : "13px", color: color || "rgba(255,255,255,0.9)", fontWeight: 600 }}>{value}</span>
   </div>
 );
 
-const MuscleChip = ({ label, color }) => (
+const MuscleChip = ({ label, color, isMobile }) => (
   <span style={{
-    padding: "3px 10px", borderRadius: "20px",
-    fontSize: "11px", fontWeight: 600,
+    padding: isMobile ? "5px 12px" : "3px 10px", borderRadius: "20px",
+    fontSize: isMobile ? "12px" : "11px", fontWeight: 600,
     background: color + "22",
     color: color,
     border: `1px solid ${color}44`,
@@ -237,7 +257,20 @@ const MuscleChip = ({ label, color }) => (
 
 export default function HyroxGuide() {
   const [selected, setSelected] = useState(0);
+  const isMobile = useIsMobile();
+  const tabStripRef = useRef(null);
+  const tabRefs = useRef([]);
   const s = stations[selected];
+
+  // NOTE: 选中标签后自动滚动到可视区域，避免用户手动滑动寻找当前站点
+  useEffect(() => {
+    if (isMobile && tabStripRef.current && tabRefs.current[selected]) {
+      const container = tabStripRef.current;
+      const tab = tabRefs.current[selected];
+      const scrollLeft = tab.offsetLeft - container.offsetWidth / 2 + tab.offsetWidth / 2;
+      container.scrollTo({ left: scrollLeft, behavior: "smooth" });
+    }
+  }, [selected, isMobile]);
 
   return (
     <div style={{
@@ -247,90 +280,164 @@ export default function HyroxGuide() {
       color: "#fff",
       display: "flex",
       flexDirection: "column",
+      // NOTE: 防止 iOS Safari 弹性滚动导致布局闪烁
+      WebkitOverflowScrolling: "touch",
+      overscrollBehavior: "none",
     }}>
       {/* Header */}
       <div style={{
-        padding: "28px 32px 16px",
+        padding: isMobile ? "20px 16px 12px" : "28px 32px 16px",
         borderBottom: "1px solid rgba(255,255,255,0.06)",
         background: "linear-gradient(180deg, #0F0F14 0%, #0A0A0C 100%)",
       }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: "12px", marginBottom: "6px" }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: "12px", marginBottom: "6px", flexWrap: "wrap" }}>
           <span style={{
             fontSize: "11px", letterSpacing: "0.2em", textTransform: "uppercase",
             color: "rgba(255,255,255,0.3)", fontWeight: 500,
           }}>HYROX · 全球健身竞技</span>
-          <span style={{ width: "40px", height: "1px", background: "rgba(255,255,255,0.15)", display: "inline-block", verticalAlign: "middle" }} />
-          <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.2)", letterSpacing: "0.1em" }}>8KM RUN + 8 STATIONS</span>
+          {!isMobile && (
+            <>
+              <span style={{ width: "40px", height: "1px", background: "rgba(255,255,255,0.15)", display: "inline-block", verticalAlign: "middle" }} />
+              <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.2)", letterSpacing: "0.1em" }}>8KM RUN + 8 STATIONS</span>
+            </>
+          )}
         </div>
         <h1 style={{
-          fontSize: "clamp(22px, 4vw, 36px)", fontWeight: 800,
+          fontSize: isMobile ? "22px" : "clamp(22px, 4vw, 36px)", fontWeight: 800,
           letterSpacing: "-0.02em", margin: 0,
           fontFamily: "'DM Mono', monospace",
           background: "linear-gradient(135deg, #fff 0%, rgba(255,255,255,0.55) 100%)",
           WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
         }}>八大站点完全指南</h1>
-        <p style={{ margin: "6px 0 0", fontSize: "13px", color: "rgba(255,255,255,0.35)", lineHeight: 1.5 }}>
+        <p style={{ margin: "6px 0 0", fontSize: isMobile ? "12px" : "13px", color: "rgba(255,255,255,0.35)", lineHeight: 1.5 }}>
           每 1km 跑步后紧接一个功能性站点 · 全球标准化格式 · 平均完赛 1.5 小时
         </p>
       </div>
 
-      <div style={{ display: "flex", flex: 1, overflow: "hidden", flexWrap: "wrap" }}>
-        {/* Station Selector Sidebar */}
-        <div style={{
-          width: "clamp(180px, 22vw, 240px)",
-          borderRight: "1px solid rgba(255,255,255,0.06)",
-          padding: "16px 0",
-          overflowY: "auto",
-          background: "#0A0A0C",
-          flexShrink: 0,
-        }}>
+      {/* 移动端：水平滑动标签栏 | 桌面端：左侧侧边栏 */}
+      {isMobile ? (
+        <div
+          ref={tabStripRef}
+          style={{
+            display: "flex",
+            overflowX: "auto",
+            WebkitOverflowScrolling: "touch",
+            borderBottom: "1px solid rgba(255,255,255,0.06)",
+            background: "#0A0A0C",
+            padding: "0",
+            // NOTE: 隐藏滚动条但保留滚动功能
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+          }}
+        >
           {stations.map((st, i) => (
             <button
               key={st.id}
+              ref={(el) => { tabRefs.current[i] = el; }}
               onClick={() => setSelected(i)}
               style={{
-                width: "100%", textAlign: "left",
+                flex: "0 0 auto",
+                display: "flex", flexDirection: "column", alignItems: "center", gap: "4px",
+                // NOTE: 44px 最小触摸目标高度，符合 Apple HIG 建议
+                minWidth: "72px",
+                minHeight: "44px",
+                padding: "12px 14px 10px",
                 background: selected === i ? st.accentBg : "transparent",
                 border: "none",
-                borderLeft: `3px solid ${selected === i ? st.color : "transparent"}`,
-                padding: "12px 18px",
+                borderBottom: `3px solid ${selected === i ? st.color : "transparent"}`,
                 cursor: "pointer",
                 transition: "all 0.15s ease",
-                display: "flex", alignItems: "center", gap: "12px",
+                WebkitTapHighlightColor: "transparent",
               }}
             >
               <span style={{
-                fontSize: "18px",
-                filter: selected === i ? "none" : "grayscale(0.8) opacity(0.6)",
+                fontSize: "20px",
+                filter: selected === i ? "none" : "grayscale(0.8) opacity(0.5)",
                 transition: "filter 0.15s",
               }}>{st.emoji}</span>
-              <div>
-                <div style={{
-                  fontSize: "12px", fontWeight: 700,
-                  color: selected === i ? st.color : "rgba(255,255,255,0.5)",
-                  letterSpacing: "0.05em",
-                  fontFamily: "'DM Mono', monospace",
-                  transition: "color 0.15s",
-                }}>{`0${st.id} ${st.name}`}</div>
-                <div style={{
-                  fontSize: "10px", color: "rgba(255,255,255,0.25)",
-                  marginTop: "2px", letterSpacing: "0.03em",
-                }}>{st.distance}</div>
-              </div>
+              <span style={{
+                fontSize: "9px", fontWeight: 700,
+                color: selected === i ? st.color : "rgba(255,255,255,0.4)",
+                letterSpacing: "0.03em",
+                fontFamily: "'DM Mono', monospace",
+                whiteSpace: "nowrap",
+                transition: "color 0.15s",
+              }}>{st.name}</span>
             </button>
           ))}
         </div>
+      ) : (
+        /* 桌面端侧边栏 — 保持原始设计 */
+        null
+      )}
+
+      <div style={{ display: "flex", flex: 1, overflow: "hidden", flexWrap: "wrap" }}>
+        {/* 桌面端侧边栏 */}
+        {!isMobile && (
+          <div style={{
+            width: "clamp(180px, 22vw, 240px)",
+            borderRight: "1px solid rgba(255,255,255,0.06)",
+            padding: "16px 0",
+            overflowY: "auto",
+            background: "#0A0A0C",
+            flexShrink: 0,
+          }}>
+            {stations.map((st, i) => (
+              <button
+                key={st.id}
+                onClick={() => setSelected(i)}
+                style={{
+                  width: "100%", textAlign: "left",
+                  background: selected === i ? st.accentBg : "transparent",
+                  border: "none",
+                  borderLeft: `3px solid ${selected === i ? st.color : "transparent"}`,
+                  padding: "12px 18px",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                  display: "flex", alignItems: "center", gap: "12px",
+                }}
+              >
+                <span style={{
+                  fontSize: "18px",
+                  filter: selected === i ? "none" : "grayscale(0.8) opacity(0.6)",
+                  transition: "filter 0.15s",
+                }}>{st.emoji}</span>
+                <div>
+                  <div style={{
+                    fontSize: "12px", fontWeight: 700,
+                    color: selected === i ? st.color : "rgba(255,255,255,0.5)",
+                    letterSpacing: "0.05em",
+                    fontFamily: "'DM Mono', monospace",
+                    transition: "color 0.15s",
+                  }}>{`0${st.id} ${st.name}`}</div>
+                  <div style={{
+                    fontSize: "10px", color: "rgba(255,255,255,0.25)",
+                    marginTop: "2px", letterSpacing: "0.03em",
+                  }}>{st.distance}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Main Content */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "clamp(16px, 3vw, 32px)" }}>
+        <div style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: isMobile ? "16px" : "clamp(16px, 3vw, 32px)",
+          // NOTE: iOS Safari 底部安全区域适配，防止内容被 Home Indicator 遮挡
+          paddingBottom: isMobile ? "env(safe-area-inset-bottom, 16px)" : undefined,
+        }}>
           {/* Station Header */}
           <div style={{
-            display: "flex", alignItems: "flex-start", justifyContent: "space-between",
-            flexWrap: "wrap", gap: "16px", marginBottom: "24px",
+            display: "flex", alignItems: isMobile ? "flex-start" : "flex-start",
+            justifyContent: "space-between",
+            flexWrap: "wrap", gap: isMobile ? "12px" : "16px", marginBottom: isMobile ? "16px" : "24px",
           }}>
-            <div>
+            <div style={{ flex: "1 1 auto", minWidth: 0 }}>
               <div style={{
                 display: "flex", alignItems: "center", gap: "10px", marginBottom: "6px",
+                flexWrap: "wrap",
               }}>
                 <span style={{
                   fontSize: "11px", letterSpacing: "0.15em", textTransform: "uppercase",
@@ -345,59 +452,74 @@ export default function HyroxGuide() {
                 }}>{s.tag}</span>
               </div>
               <h2 style={{
-                fontSize: "clamp(24px, 4vw, 40px)", fontWeight: 800,
+                fontSize: isMobile ? "24px" : "clamp(24px, 4vw, 40px)", fontWeight: 800,
                 letterSpacing: "-0.03em", margin: "0 0 4px",
-                display: "flex", alignItems: "center", gap: "14px",
+                display: "flex", alignItems: "center", gap: isMobile ? "10px" : "14px",
               }}>
-                <span style={{ fontSize: "clamp(28px, 5vw, 44px)" }}>{s.emoji}</span>
+                <span style={{ fontSize: isMobile ? "28px" : "clamp(28px, 5vw, 44px)" }}>{s.emoji}</span>
                 <span style={{ color: "#fff" }}>{s.name}</span>
               </h2>
-              <p style={{ margin: 0, fontSize: "14px", color: "rgba(255,255,255,0.45)", letterSpacing: "0.03em" }}>
+              <p style={{ margin: 0, fontSize: isMobile ? "13px" : "14px", color: "rgba(255,255,255,0.45)", letterSpacing: "0.03em" }}>
                 {s.subtitle}
               </p>
             </div>
 
             <div style={{
-              padding: "14px 20px", borderRadius: "12px",
+              padding: isMobile ? "12px 16px" : "14px 20px", borderRadius: "12px",
               background: s.color + "15",
               border: `1px solid ${s.color}30`,
-              textAlign: "center", minWidth: "100px",
+              textAlign: "center",
+              minWidth: isMobile ? "auto" : "100px",
+              // NOTE: 移动端总量徽章全宽展示，视觉上更醒目
+              width: isMobile ? "100%" : "auto",
+              display: "flex",
+              flexDirection: isMobile ? "row" : "column",
+              alignItems: "center",
+              justifyContent: isMobile ? "space-between" : "center",
+              gap: isMobile ? "8px" : "0",
             }}>
-              <div style={{ fontSize: "11px", color: s.color, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "4px" }}>总量</div>
-              <div style={{ fontSize: "22px", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>{s.distance}</div>
+              <div style={{ fontSize: "11px", color: s.color, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: isMobile ? "0" : "4px" }}>总量</div>
+              <div style={{ fontSize: isMobile ? "20px" : "22px", fontWeight: 800, color: "#fff", letterSpacing: "-0.02em" }}>{s.distance}</div>
             </div>
           </div>
 
           {/* Description */}
           <div style={{
-            padding: "18px 20px", borderRadius: "12px",
+            padding: isMobile ? "14px 16px" : "18px 20px", borderRadius: "12px",
             background: "rgba(255,255,255,0.03)",
             border: "1px solid rgba(255,255,255,0.07)",
-            marginBottom: "20px",
-            lineHeight: 1.75, fontSize: "14px",
+            marginBottom: isMobile ? "16px" : "20px",
+            lineHeight: 1.75, fontSize: isMobile ? "13px" : "14px",
             color: "rgba(255,255,255,0.72)",
           }}>
             {s.description}
           </div>
 
           {/* Weights Grid */}
-          <div style={{ marginBottom: "20px" }}>
+          <div style={{ marginBottom: isMobile ? "16px" : "20px" }}>
             <div style={{
               fontSize: "11px", letterSpacing: "0.15em", textTransform: "uppercase",
               color: "rgba(255,255,255,0.3)", marginBottom: "10px", fontWeight: 600,
             }}>重量规格 · 各组别</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              <DivisionBadge label="男 Open" value={s.menOpen} color={s.color} />
-              <DivisionBadge label="女 Open" value={s.womenOpen} color="rgba(255,255,255,0.6)" />
-              <DivisionBadge label="男 Pro" value={s.menPro} color={s.color} />
-              <DivisionBadge label="女 Pro" value={s.womenPro} color="rgba(255,255,255,0.6)" />
+              <DivisionBadge label="男 Open" value={s.menOpen} color={s.color} isMobile={isMobile} />
+              <DivisionBadge label="女 Open" value={s.womenOpen} color="rgba(255,255,255,0.6)" isMobile={isMobile} />
+              <DivisionBadge label="男 Pro" value={s.menPro} color={s.color} isMobile={isMobile} />
+              <DivisionBadge label="女 Pro" value={s.womenPro} color="rgba(255,255,255,0.6)" isMobile={isMobile} />
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", marginBottom: "20px" }}>
+          {/* 移动端：纵向堆叠 | 桌面端：并排展示 */}
+          <div style={{
+            display: "flex",
+            gap: isMobile ? "12px" : "16px",
+            flexDirection: isMobile ? "column" : "row",
+            flexWrap: "wrap",
+            marginBottom: isMobile ? "16px" : "20px",
+          }}>
             {/* Mechanics */}
             <div style={{
-              flex: "1 1 280px", padding: "18px 20px", borderRadius: "12px",
+              flex: "1 1 280px", padding: isMobile ? "14px 16px" : "18px 20px", borderRadius: "12px",
               background: "rgba(255,255,255,0.03)",
               border: "1px solid rgba(255,255,255,0.07)",
             }}>
@@ -405,17 +527,19 @@ export default function HyroxGuide() {
                 fontSize: "11px", letterSpacing: "0.15em", textTransform: "uppercase",
                 color: "rgba(255,255,255,0.3)", marginBottom: "12px", fontWeight: 600,
               }}>动作要领</div>
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "8px" }}>
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: isMobile ? "10px" : "8px" }}>
                 {s.mechanics.map((m, i) => (
                   <li key={i} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
                     <span style={{
-                      width: "18px", height: "18px", borderRadius: "50%",
+                      width: isMobile ? "22px" : "18px",
+                      height: isMobile ? "22px" : "18px",
+                      borderRadius: "50%",
                       background: s.color + "22", color: s.color,
-                      fontSize: "10px", fontWeight: 800,
+                      fontSize: isMobile ? "11px" : "10px", fontWeight: 800,
                       display: "flex", alignItems: "center", justifyContent: "center",
                       flexShrink: 0, marginTop: "1px",
                     }}>{i + 1}</span>
-                    <span style={{ fontSize: "13px", color: "rgba(255,255,255,0.65)", lineHeight: 1.5 }}>{m}</span>
+                    <span style={{ fontSize: isMobile ? "13px" : "13px", color: "rgba(255,255,255,0.65)", lineHeight: 1.6 }}>{m}</span>
                   </li>
                 ))}
               </ul>
@@ -425,7 +549,7 @@ export default function HyroxGuide() {
             <div style={{ flex: "1 1 220px", display: "flex", flexDirection: "column", gap: "12px" }}>
               {/* Muscles */}
               <div style={{
-                padding: "16px 18px", borderRadius: "12px",
+                padding: isMobile ? "14px 16px" : "16px 18px", borderRadius: "12px",
                 background: "rgba(255,255,255,0.03)",
                 border: "1px solid rgba(255,255,255,0.07)",
               }}>
@@ -433,78 +557,106 @@ export default function HyroxGuide() {
                   fontSize: "11px", letterSpacing: "0.15em", textTransform: "uppercase",
                   color: "rgba(255,255,255,0.3)", marginBottom: "10px", fontWeight: 600,
                 }}>主要肌群</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: isMobile ? "8px" : "6px" }}>
                   {s.muscles.map((m) => (
-                    <MuscleChip key={m} label={m} color={s.color} />
+                    <MuscleChip key={m} label={m} color={s.color} isMobile={isMobile} />
                   ))}
                 </div>
               </div>
 
               {/* Key Risk */}
               <div style={{
-                padding: "14px 16px", borderRadius: "10px",
+                padding: isMobile ? "14px 16px" : "14px 16px", borderRadius: "10px",
                 background: "rgba(255,50,50,0.07)",
                 border: "1px solid rgba(255,50,50,0.15)",
               }}>
                 <div style={{
-                  fontSize: "10px", letterSpacing: "0.12em", textTransform: "uppercase",
+                  fontSize: isMobile ? "11px" : "10px", letterSpacing: "0.12em", textTransform: "uppercase",
                   color: "rgba(255,120,120,0.7)", marginBottom: "6px", fontWeight: 700,
                 }}>⚠ 核心风险</div>
-                <div style={{ fontSize: "12px", color: "rgba(255,160,160,0.85)", lineHeight: 1.6 }}>{s.keyRisk}</div>
+                <div style={{ fontSize: isMobile ? "13px" : "12px", color: "rgba(255,160,160,0.85)", lineHeight: 1.6 }}>{s.keyRisk}</div>
               </div>
 
               {/* Tip */}
               <div style={{
-                padding: "14px 16px", borderRadius: "10px",
+                padding: isMobile ? "14px 16px" : "14px 16px", borderRadius: "10px",
                 background: s.accentBg,
                 border: `1px solid ${s.color}25`,
               }}>
                 <div style={{
-                  fontSize: "10px", letterSpacing: "0.12em", textTransform: "uppercase",
+                  fontSize: isMobile ? "11px" : "10px", letterSpacing: "0.12em", textTransform: "uppercase",
                   color: s.color, marginBottom: "6px", fontWeight: 700, opacity: 0.7,
                 }}>💡 实战策略</div>
-                <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.65)", lineHeight: 1.6 }}>{s.tip}</div>
+                <div style={{ fontSize: isMobile ? "13px" : "12px", color: "rgba(255,255,255,0.65)", lineHeight: 1.6 }}>{s.tip}</div>
               </div>
             </div>
           </div>
 
           {/* Navigation */}
-          <div style={{ display: "flex", gap: "10px", justifyContent: "space-between" }}>
+          <div style={{
+            display: "flex", gap: "10px", justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: isMobile ? "8px" : "0",
+          }}>
             <button
               onClick={() => setSelected(Math.max(0, selected - 1))}
               disabled={selected === 0}
               style={{
-                padding: "10px 20px", borderRadius: "8px",
+                // NOTE: 44px 最小高度确保 iOS 触摸目标友好
+                padding: isMobile ? "12px 16px" : "10px 20px",
+                minHeight: isMobile ? "44px" : "auto",
+                borderRadius: "8px",
                 background: selected === 0 ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.08)",
                 border: "1px solid rgba(255,255,255,0.1)",
                 color: selected === 0 ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.7)",
                 cursor: selected === 0 ? "not-allowed" : "pointer",
-                fontSize: "12px", fontFamily: "inherit", letterSpacing: "0.05em",
+                fontSize: isMobile ? "13px" : "12px",
+                fontFamily: "inherit", letterSpacing: "0.05em",
+                WebkitTapHighlightColor: "transparent",
               }}
             >← 上一站</button>
 
-            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-              {stations.map((_, i) => (
-                <div key={i} onClick={() => setSelected(i)} style={{
-                  width: i === selected ? "20px" : "6px",
-                  height: "6px", borderRadius: "3px",
-                  background: i === selected ? stations[i].color : "rgba(255,255,255,0.15)",
-                  cursor: "pointer", transition: "all 0.2s ease",
-                }} />
-              ))}
-            </div>
+            {/* 移动端隐藏进度点，桌面端保留 */}
+            {!isMobile && (
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                {stations.map((_, i) => (
+                  <div key={i} onClick={() => setSelected(i)} style={{
+                    width: i === selected ? "20px" : "6px",
+                    height: "6px", borderRadius: "3px",
+                    background: i === selected ? stations[i].color : "rgba(255,255,255,0.15)",
+                    cursor: "pointer", transition: "all 0.2s ease",
+                  }} />
+                ))}
+              </div>
+            )}
+
+            {/* 移动端显示站点编号指示器 */}
+            {isMobile && (
+              <span style={{
+                fontSize: "12px", color: "rgba(255,255,255,0.4)",
+                fontFamily: "'DM Mono', monospace",
+                fontWeight: 600,
+                letterSpacing: "0.05em",
+              }}>
+                {selected + 1} / {stations.length}
+              </span>
+            )}
 
             <button
               onClick={() => setSelected(Math.min(stations.length - 1, selected + 1))}
               disabled={selected === stations.length - 1}
               style={{
-                padding: "10px 20px", borderRadius: "8px",
+                padding: isMobile ? "12px 16px" : "10px 20px",
+                minHeight: isMobile ? "44px" : "auto",
+                borderRadius: "8px",
                 background: selected === stations.length - 1 ? "rgba(255,255,255,0.04)" : `${stations[selected].color}22`,
                 border: `1px solid ${selected === stations.length - 1 ? "rgba(255,255,255,0.1)" : stations[selected].color + "40"}`,
                 color: selected === stations.length - 1 ? "rgba(255,255,255,0.2)" : stations[selected].color,
                 cursor: selected === stations.length - 1 ? "not-allowed" : "pointer",
-                fontSize: "12px", fontFamily: "inherit", letterSpacing: "0.05em",
+                fontSize: isMobile ? "13px" : "12px",
+                fontFamily: "inherit", letterSpacing: "0.05em",
                 fontWeight: 600,
+                WebkitTapHighlightColor: "transparent",
               }}
             >下一站 →</button>
           </div>
@@ -514,9 +666,15 @@ export default function HyroxGuide() {
       {/* Footer Stats Bar */}
       <div style={{
         borderTop: "1px solid rgba(255,255,255,0.06)",
-        padding: "12px 32px",
-        display: "flex", gap: "32px", flexWrap: "wrap",
+        padding: isMobile ? "12px 16px" : "12px 32px",
+        display: "flex",
+        gap: isMobile ? "0" : "32px",
+        flexWrap: "wrap",
         background: "#0A0A0C",
+        // NOTE: 移动端五列均分，紧凑排布避免折行
+        justifyContent: isMobile ? "space-between" : "flex-start",
+        // NOTE: iOS 底部安全区域（刘海屏 / Home Indicator）
+        paddingBottom: isMobile ? "calc(12px + env(safe-area-inset-bottom, 0px))" : "12px",
       }}>
         {[
           { label: "总跑量", value: "8 km" },
@@ -525,9 +683,13 @@ export default function HyroxGuide() {
           { label: "普通完赛", value: "~1.5 hrs" },
           { label: "时间限制", value: "无" },
         ].map((stat) => (
-          <div key={stat.label} style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.25)", letterSpacing: "0.1em", textTransform: "uppercase" }}>{stat.label}</span>
-            <span style={{ fontSize: "14px", fontWeight: 700, color: "rgba(255,255,255,0.75)" }}>{stat.value}</span>
+          <div key={stat.label} style={{
+            display: "flex", flexDirection: "column", gap: "2px",
+            padding: isMobile ? "4px 0" : "0",
+            minWidth: isMobile ? "auto" : "auto",
+          }}>
+            <span style={{ fontSize: isMobile ? "9px" : "10px", color: "rgba(255,255,255,0.25)", letterSpacing: "0.1em", textTransform: "uppercase" }}>{stat.label}</span>
+            <span style={{ fontSize: isMobile ? "13px" : "14px", fontWeight: 700, color: "rgba(255,255,255,0.75)" }}>{stat.value}</span>
           </div>
         ))}
       </div>
